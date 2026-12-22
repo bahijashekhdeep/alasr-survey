@@ -58,6 +58,14 @@
 
 <script src="config.js?v=3"></script>
 <script src="common.js?v=2"></script>
-<script src="assets/survey.js?v=2"></script>
+<script src="assets/survey.js?v=3"></script>
+<script>
+// إذا ما تحمّلت ملفات الصفحة بسبب ضعف الإنترنت، نعرض زر «أعد المحاولة» بدل ما تضل معلّقة
+setTimeout(function () {
+  if (window.__alasrStarted) return;
+  document.getElementById('courseTitle').textContent = 'تعذّر الاتصال';
+  document.getElementById('stage').innerHTML = '<section class="screen"><h2>تعذّر تحميل التقييم</h2><p class="lead">يبدو أن الاتصال بالإنترنت ضعيف. تأكد من اتصالك ثم اضغط «أعد المحاولة».</p><button class="btn btn-primary" type="button" onclick="location.reload()">أعد المحاولة</button></section>';
+}, 20000);
+</script>
 </body>
 </html>
