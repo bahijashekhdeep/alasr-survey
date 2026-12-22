@@ -48,8 +48,29 @@
 
   async function loadCourse() {
     if (DEMO) return cfg.DEMO_COURSES.find(c => c.active) || cfg.DEMO_COURSES[0];
-    const r = await fetch(cfg.API_URL + '?action=active');
-    return (await r.json()).course || null;
+    // مع الإنترنت الضعيف: ثلاث محاولات، كل واحدة بمهلة ١٥ ثانية، وبعدها نعرض «أعد المحاولة»
+    let lastErr;
+    for (let t = 0; t < 3; t++) {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+      try {
+        const r = await fetch(cfg.API_URL + '?action=active&t=' + Date.now(), ctrl ? { signal: ctrl.signal } : {});
+        const d = await r.json();
+        return d.course || null;
+      } catch (e) {
+        lastErr = e;
+        await new Promise(res => setTimeout(res, 1500));
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    throw lastErr || new Error('network');
+  }
+
+  function connectionError() {
+    $('courseTitle').textContent = 'تعذّر الاتصال';
+    $('stage').innerHTML = `<section class="screen"><h2>تعذّر تحميل التقييم</h2><p class="lead">يبدو أن الاتصال بالإنترنت ضعيف. تأكد من اتصالك ثم اضغط «أعد المحاولة».</p><button class="btn btn-primary" id="retry" type="button">أعد المحاولة ${ICON.arrow}</button></section>`;
+    $('retry').addEventListener('click', () => location.reload());
   }
 
   /* ---------- لوحة الهوية ---------- */
@@ -229,8 +250,11 @@
 
   (async function init() {
     if (DEMO) document.body.insertAdjacentHTML('beforeend', '<div class="demo-flag">وضع تجريبي</div>');
-    try { course = await loadCourse(); } catch (e) { course = null; }
+    window.__alasrStarted = true;
+    let failed = false;
+    try { course = await loadCourse(); } catch (e) { course = null; failed = true; }
     renderPanel();
+    if (failed) return connectionError();
     if (!course) {
       $('stage').innerHTML = `<section class="screen"><h2>شكراً لاهتمامك</h2><p class="lead">لا يوجد نموذج تقييم مفتوح في الوقت الحالي. يُفتح التقييم مع نهاية كل دورة.</p></section>`;
       return;
